@@ -40,6 +40,7 @@ import NotFound from './pages/NotFound';
 import ServerError from './pages/ServerError';
 import OrganizationStructure from "./pages/OrganizationStructure.jsx";
 import SEProtectedRoute from './components/layout/SEProtectedRoute';
+import UserGuide from "./pages/UserGuide";
 
 export default function App() {
   return (
@@ -150,6 +151,7 @@ export default function App() {
               <Route path="help" element={<Help />} />
               <Route path="privacy-policy" element={<PrivacyPolicy />} />
               <Route path="terms-conditions" element={<TermsConditions />} />
+              <Route path="user-guide" element={<UserGuide />} />
               <Route path="logout" element={< Logout />} />
             </Route>
 

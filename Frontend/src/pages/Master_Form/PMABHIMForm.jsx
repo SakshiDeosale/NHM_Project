@@ -264,9 +264,9 @@ export default function ADBForm() {
 
             try {
                 const [circleRes, districtRes, usersRes] = await Promise.all([
-                    apiFetch("http://${API_URL}/api/circles"),
-                    apiFetch("http://${API_URL}/api/districts"),
-                    apiFetch("http://${API_URL}/api/users"),
+                    apiFetch(`${API_URL}/circles`),
+                    apiFetch(`${API_URL}/districts`),
+                    apiFetch(`${API_URL}/users`),
                 ]);
 
                 if (!circleRes.ok || !districtRes.ok || !usersRes.ok) {
