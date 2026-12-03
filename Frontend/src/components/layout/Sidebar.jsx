@@ -25,6 +25,11 @@ export default function Sidebar() {
     { to: '/profile', label: 'Profile', icon: 'bi-person-badge' },
     { to: '/forms', label: 'Master Forms', icon: 'bi-ui-checks-grid' },
     { to: '/report', label: 'Report', icon: 'bi-file-earmark-text' },
+    {
+      to: '/document-management',
+      label: 'Document Management',
+      icon: 'bi-folder2-open'
+    },
     { to: '/charts', label: 'Charts', icon: 'bi-bar-chart-line' },
     { to: '/users', label: 'Users', icon: 'bi-people' },
 

@@ -12,8 +12,7 @@ import userRoutes from "./routes/userRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import reportRoutes from './routes/reportRoutes.js';
 import formsRoutes from './routes/formsRoutes.js';
-
-
+import documentRoutes from './routes/documentRoutes.js';
 
 dotenv.config();
 
@@ -34,6 +33,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/auth", authRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/forms', formsRoutes);
+app.use('/api/documents', documentRoutes);
 
 app.post("/api/test-route", (req, res) => {
     res.json({

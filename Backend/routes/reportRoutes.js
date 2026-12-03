@@ -1,12 +1,97 @@
 import express from 'express';
 import { getPool, sql } from '../config/db.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
+import nhmConfig from '../scheme-config/nhmConfig.js';
+import fifteenthFinanceConfig from '../scheme-config/FifteenthFinanceConfig.js';
+import pmAbhimConfig from '../scheme-config/pm-abhimConfig.js';
+import pmjvkConfig from '../scheme-config/pmjvkConfig.js';
+import ayushConfig from '../scheme-config/ayushConfig.js';
+import adbConfig from '../scheme-config/adbConfig.js';
+import ndbConfig from '../scheme-config/ndbConfig.js';
 
 const router = express.Router();
 router.use(authenticateToken);
 
 // Map each URL scheme identifier to its SQL Server table.
 // Replace the five placeholder names with your actual table names.
+
+// Scheme configurations used by Single Page Report.
+const singlePageSchemeConfigs = {
+    nhm: nhmConfig,
+    '15th-finance': fifteenthFinanceConfig,
+    '15th-fc': fifteenthFinanceConfig,
+    'pm-abhim': pmAbhimConfig,
+    pmjvk: pmjvkConfig,
+    ayush: ayushConfig,
+    adb: adbConfig,
+    ndb: ndbConfig
+};
+
+// Only fields required by the Marathi progress report.
+const singlePageReportFields = [
+    'workId',
+    'district',
+    'fmrCode',
+    'nameOfWork',
+    'yearOfApproval',
+    'projectCost',
+    'aaDate',
+    'aaAmount',
+    'eeName',
+    'deName',
+    'circle',
+    'civilTsDate',
+    'civilTsAmount',
+    'civilWoDate',
+    'civilWoAmount',
+    'contractorName',
+    'civilTenderPercent',
+    'civilTenderType',
+    'civilExpenditure',
+    'electricalExpenditure',
+    'electricalStatus',
+    'mgpsExpenditure',
+    'mgpsStatus',
+    'furnitureExpenditure',
+    'furnitureStatus',
+    'waterSupplyStatus',
+    'transformerStatus',
+    'fireFightingStatus',
+    'stpEtpStatus',
+    'liftStatus',
+    'hvacStatus',
+    'otherExpenditure',
+    'actualStatus',
+    'remarks'
+];
+
+
+async function getSinglePageReportColumns(pool, tableName, config) {
+    const result = await pool.request()
+        .input('tableName', sql.NVarChar(128), config.table)
+        .query(`
+            SELECT COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = 'dbo'
+              AND TABLE_NAME = @tableName;
+        `);
+
+    const actualColumns = new Set(
+        result.recordset.map(row => row.COLUMN_NAME.toLowerCase())
+    );
+
+    return singlePageReportFields.map(field => {
+        const column = config.fieldToColumn[field];
+
+        return {
+            field,
+            column: column && actualColumns.has(column.toLowerCase())
+                ? column
+                : null
+        };
+    });
+}
+
 const schemeTables = {
     nhm: 'NHM',
     '15th-finance': '15th_Finance',
@@ -479,6 +564,300 @@ router.get('/filter', async (req, res) => {
             message: error.statusCode
                 ? error.message
                 : 'Failed to retrieve report records.'
+        });
+    }
+});
+
+// GET: Search works for Single Page Report.
+// Example: /api/reports/single-page/search?scheme=nhm&search=12345
+
+router.get('/single-page/search', async (req, res) => {
+    try {
+        const scheme = String(req.query.scheme || '').trim().toLowerCase();
+        const search = String(req.query.search || '').trim();
+
+        if (!search) {
+            return res.status(400).json({
+                message: 'Please enter Work ID or Work Name.'
+            });
+        }
+
+        const config = singlePageSchemeConfigs[scheme];
+
+        if (!config) {
+            return res.status(400).json({
+                message: 'Invalid scheme selected.'
+            });
+        }
+
+        const table = getSchemeTable(scheme);
+        const pool = await getPool();
+        const scope = await getReportScope(pool, req.user.userId);
+
+        const request = pool.request();
+        const conditions = [];
+
+        applyReportScope(scope, request, conditions);
+
+        request.input('search', sql.NVarChar(500), `%${search}%`);
+
+        conditions.push(`
+            (
+                CONVERT(NVARCHAR(255), [${config.fieldToColumn.workId}])
+                    LIKE @search
+                OR
+                [${config.fieldToColumn.nameOfWork}] LIKE @search
+            )
+        `);
+
+        const result = await request.query(`
+            SELECT TOP (50)
+                [${config.fieldToColumn.workId}] AS workId,
+                [${config.fieldToColumn.nameOfWork}] AS nameOfWork,
+                [${config.fieldToColumn.district}] AS district,
+                [${config.fieldToColumn.circle}] AS circle
+            FROM ${table}
+            WHERE ${conditions.join(' AND ')}
+            ORDER BY [${config.fieldToColumn.workId}] DESC;
+        `);
+
+        res.json({
+            success: true,
+            works: result.recordset
+        });
+
+    } catch (error) {
+        console.error('Single page report search error:', error);
+
+        res.status(error.statusCode || 500).json({
+            message: error.message || 'Failed to search works.'
+        });
+    }
+});
+
+
+
+// GET: List and search works for Single Page Report.
+// Example:
+// /api/reports/single-page/list?scheme=nhm&page=1&pageSize=20&search=WORK-1012
+
+router.get('/single-page/list', async (req, res) => {
+    try {
+        const scheme = String(req.query.scheme || '').trim().toLowerCase();
+        const search = String(req.query.search || '').trim();
+
+        const page = Math.max(
+            1,
+            parseInt(req.query.page, 10) || 1
+        );
+
+        const pageSize = Math.min(
+            100,
+            Math.max(1, parseInt(req.query.pageSize, 10) || 20)
+        );
+
+        const config = singlePageSchemeConfigs[scheme];
+
+        if (!config) {
+            return res.status(400).json({
+                message: 'Invalid scheme selected.'
+            });
+        }
+
+        const workIdColumn = config.fieldToColumn.workId;
+        const workNameColumn = config.fieldToColumn.nameOfWork;
+        const districtColumn = config.fieldToColumn.district;
+        const circleColumn = config.fieldToColumn.circle;
+
+        if (!workIdColumn || !workNameColumn || !districtColumn || !circleColumn) {
+            return res.status(400).json({
+                message: 'Required column mapping is missing for this scheme.'
+            });
+        }
+
+        const table = getSchemeTable(scheme);
+        const pool = await getPool();
+        const scope = await getReportScope(pool, req.user.userId);
+
+        // -----------------------------
+        // COUNT QUERY
+        // -----------------------------
+        const countRequest = pool.request();
+        const countConditions = [];
+
+        // Keep role-based access restrictions.
+        applyReportScope(scope, countRequest, countConditions);
+
+        if (search) {
+            countRequest.input(
+                'search',
+                sql.NVarChar(500),
+                `%${search}%`
+            );
+
+            countConditions.push(`
+                (
+                    CONVERT(NVARCHAR(255), [${workIdColumn}]) LIKE @search
+                    OR CONVERT(NVARCHAR(MAX), [${workNameColumn}]) LIKE @search
+                )
+            `);
+        }
+
+        const countResult = await countRequest.query(`
+            SELECT COUNT(*) AS total
+            FROM ${table}
+            WHERE ${countConditions.length
+                ? countConditions.join(' AND ')
+                : '1=1'
+            };
+        `);
+
+        const total = Number(countResult.recordset[0].total);
+
+        // -----------------------------
+        // DATA QUERY
+        // -----------------------------
+        const dataRequest = pool.request();
+        const dataConditions = [];
+
+        // Apply the same role-based access restrictions.
+        applyReportScope(scope, dataRequest, dataConditions);
+
+        if (search) {
+            dataRequest.input(
+                'search',
+                sql.NVarChar(500),
+                `%${search}%`
+            );
+
+            dataConditions.push(`
+                (
+                    CONVERT(NVARCHAR(255), [${workIdColumn}]) LIKE @search
+                    OR CONVERT(NVARCHAR(MAX), [${workNameColumn}]) LIKE @search
+                )
+            `);
+        }
+
+        dataRequest.input(
+            'offset',
+            sql.Int,
+            (page - 1) * pageSize
+        );
+
+        dataRequest.input('pageSize', sql.Int, pageSize);
+
+        const result = await dataRequest.query(`
+            SELECT
+                [${workIdColumn}] AS workId,
+                [${workNameColumn}] AS nameOfWork,
+                [${districtColumn}] AS district,
+                [${circleColumn}] AS circle
+            FROM ${table}
+            WHERE ${dataConditions.length
+                ? dataConditions.join(' AND ')
+                : '1=1'
+            }
+            ORDER BY [${workIdColumn}]
+            OFFSET @offset ROWS
+            FETCH NEXT @pageSize ROWS ONLY;
+        `);
+
+        res.json({
+            success: true,
+            works: result.recordset,
+            pagination: {
+                page,
+                pageSize,
+                total,
+                totalPages: Math.ceil(total / pageSize)
+            }
+        });
+
+    } catch (error) {
+        console.error('Single page report list error:', error);
+
+        res.status(error.statusCode || 500).json({
+            message: error.message || 'Failed to fetch work list.'
+        });
+    }
+});
+
+
+// GET: Fetch selected work details for Marathi report.
+// Example: /api/reports/single-page/12345?scheme=nhm
+
+router.get('/single-page/:workId', async (req, res) => {
+    try {
+        const scheme = String(req.query.scheme || '').trim().toLowerCase();
+        const workId = String(req.params.workId || '').trim();
+
+        if (!workId) {
+            return res.status(400).json({
+                message: 'Work ID is required.'
+            });
+        }
+
+        const config = singlePageSchemeConfigs[scheme];
+
+        if (!config) {
+            return res.status(400).json({
+                message: 'Invalid scheme selected.'
+            });
+        }
+
+        const table = getSchemeTable(scheme);
+        const pool = await getPool();
+        const scope = await getReportScope(pool, req.user.userId);
+
+        const availableFields = await getSinglePageReportColumns(
+            pool,
+            table,
+            config
+        );
+
+        const selectColumns = availableFields.map(({ field, column }) => {
+            if (!column) {
+                return `CAST(NULL AS NVARCHAR(MAX)) AS [${field}]`;
+            }
+
+            return `[${column}] AS [${field}]`;
+        });
+
+        const request = pool.request();
+        const conditions = [];
+
+        applyReportScope(scope, request, conditions);
+
+        request.input('workId', sql.NVarChar(255), workId);
+
+        conditions.push(`
+            CONVERT(NVARCHAR(255), [${config.fieldToColumn.workId}]) = @workId
+        `);
+
+        const result = await request.query(`
+            SELECT TOP (1)
+                ${selectColumns.join(',\n                ')}
+            FROM ${table}
+            WHERE ${conditions.join(' AND ')};
+        `);
+
+        if (!result.recordset.length) {
+            return res.status(404).json({
+                message: 'Work not found or you are not authorized to view this work.'
+            });
+        }
+
+        res.json({
+            success: true,
+            scheme,
+            work: result.recordset[0]
+        });
+
+    } catch (error) {
+        console.error('Single page report details error:', error);
+
+        res.status(error.statusCode || 500).json({
+            message: error.message || 'Failed to fetch work report details.'
         });
     }
 });

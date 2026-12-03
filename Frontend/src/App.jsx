@@ -18,9 +18,12 @@ import MLASettings from './pages/Settings/MLASettings';
 import UserSettings from './pages/Settings/UserSettings';
 import ContractorSettings from './pages/Settings/ContractorSettings';
 import Charts from './pages/Charts';
-import Report from './pages/Report';
-import ReportSchemes from './pages/ReportSchemes';
-import SchemeReports from './pages/SchemeReports';
+import Report from './pages/Report/Report';
+import ReportSchemes from './pages/Report/ReportSchemes';
+import SchemeReports from './pages/Report/SchemeReports';
+import SinglePageReport from "./pages/Report/SinglePageReport";
+import SinglePageWorkSearch from "./pages/Report/SinglePageWorkSearch";
+import MarathiWorkReport from './pages/MarathiWorkReport';
 import Forms from "./pages/Master_Form/Forms";
 import NHMForm from "./pages/Master_Form/NHMForm";
 import FifteenthFinanceForm from "./pages/Master_Form/FifteenthFinanceForm";
@@ -41,6 +44,8 @@ import ServerError from './pages/ServerError';
 import OrganizationStructure from "./pages/OrganizationStructure.jsx";
 import SEProtectedRoute from './components/layout/SEProtectedRoute';
 import UserGuide from "./pages/UserGuide";
+import DocumentManagement from './pages/DocumentManagement';
+import DocumentGallery from './pages/DocumentGallery';
 
 export default function App() {
   return (
@@ -125,6 +130,19 @@ export default function App() {
                 path="report/:category/:scheme"
                 element={<SchemeReports />}
               />
+              <Route
+                path="single-page-report"
+                element={<SinglePageReport />}
+              />
+
+              <Route
+                path="single-page-report/:scheme"
+                element={<SinglePageWorkSearch />}
+              />
+              <Route
+                path="single-page-report/:scheme/:workId"
+                element={<MarathiWorkReport />}
+              />
               <Route path="forms" element={<Forms />} />
               <Route path="forms/nhm" element={<NHMForm />} />
               <Route
@@ -144,6 +162,14 @@ export default function App() {
               <Route path="forms/adb" element={<ADBForm />} />
 
               <Route path="forms/ndb" element={<NDBForm />} />
+              <Route
+                path="/document-management"
+                element={<DocumentManagement />}
+              />
+              <Route
+                path="document-gallery"
+                element={<DocumentGallery />}
+              />
               <Route
                 path="organization-structure"
                 element={<OrganizationStructure />}
