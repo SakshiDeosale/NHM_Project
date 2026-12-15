@@ -2,6 +2,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { getPool, sql } from "../config/db.js";
 import { authenticateToken } from "../middleware/authMiddleware.js";
+import crypto from "crypto";
 
 const router = express.Router();
 
@@ -54,8 +55,7 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        // Temporary development approach:
-        // Compare the submitted password directly with the stored value.
+        // Existing password verification
         const storedPassword = String(user.PasswordHash ?? "");
         const passwordMatches = password === storedPassword;
 
@@ -65,11 +65,53 @@ router.post("/login", async (req, res) => {
             });
         }
 
+        // Create a unique session ID for this login
+        const sessionID = crypto.randomUUID();
+
+        // Get client information
+        const forwardedFor = req.headers["x-forwarded-for"];
+        const ipAddress = forwardedFor
+            ? String(forwardedFor).split(",")[0].trim()
+            : req.socket.remoteAddress || null;
+
+        const browserInfo = req.headers["user-agent"] || null;
+
+        // Save login session in database
+        await pool.request()
+            .input("SessionID", sql.UniqueIdentifier, sessionID)
+            .input("UserID", sql.Int, user.UserID)
+            .input("IPAddress", sql.NVarChar(100), ipAddress)
+            .input("BrowserInfo", sql.NVarChar(500), browserInfo)
+            .query(`
+                INSERT INTO dbo.UserSessions
+                (
+                    SessionID,
+                    UserID,
+                    LoginTime,
+                    LastActivityAt,
+                    IPAddress,
+                    BrowserInfo,
+                    Status
+                )
+                VALUES
+                (
+                    @SessionID,
+                    @UserID,
+                    SYSUTCDATETIME(),
+                    SYSUTCDATETIME(),
+                    @IPAddress,
+                    @BrowserInfo,
+                    'Active'
+                );
+            `);
+
+        // Generate JWT with session ID
         const token = jwt.sign(
             {
                 userId: user.UserID,
                 username: user.Username,
                 designation: user.Designation,
+                sessionID
             },
             process.env.JWT_SECRET,
             {
@@ -86,6 +128,7 @@ router.post("/login", async (req, res) => {
                 designation: user.Designation,
             },
         });
+
     } catch (error) {
         console.error("Login error:", error.message);
 
@@ -95,8 +138,48 @@ router.post("/login", async (req, res) => {
     }
 });
 
+router.post("/logout", authenticateToken, async (req, res) => {
+    try {
+        const sessionID = req.user.sessionID;
 
+        if (!sessionID) {
+            return res.status(400).json({
+                success: false,
+                message: "Session ID not found."
+            });
+        }
 
+        const pool = await getPool();
+
+        await pool.request()
+            .input("SessionID", sql.UniqueIdentifier, sessionID)
+            .input("UserID", sql.Int, req.user.userId)
+            .query(`
+                UPDATE dbo.UserSessions
+                SET
+                    LogoutTime = SYSUTCDATETIME(),
+                    LastActivityAt = SYSUTCDATETIME(),
+                    Status = 'LoggedOut'
+                WHERE
+                    SessionID = @SessionID
+                    AND UserID = @UserID
+                    AND Status = 'Active';
+            `);
+
+        return res.json({
+            success: true,
+            message: "Logout successful."
+        });
+
+    } catch (error) {
+        console.error("Logout error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to process logout."
+        });
+    }
+});
 
 router.get("/me", authenticateToken, async (req, res) => {
     try {

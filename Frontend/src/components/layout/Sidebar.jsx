@@ -31,6 +31,11 @@ export default function Sidebar() {
       icon: 'bi-folder2-open'
     },
     { to: '/charts', label: 'Charts', icon: 'bi-bar-chart-line' },
+    {
+      to: "/maharashtra-map",
+      label: "Maharashtra Map",
+      icon: "bi-map"
+    },
     { to: '/users', label: 'Users', icon: 'bi-people' },
 
     ...(isSE

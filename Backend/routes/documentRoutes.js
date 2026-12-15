@@ -458,6 +458,108 @@ router.get('/', async (req, res) => {
     }
 });
 
+
+// GET: Fetch all images for a district across all schemes
+router.get('/district/:districtName/images', async (req, res) => {
+    try {
+        const districtName = String(req.params.districtName || '').trim();
+
+        if (!districtName) {
+            return res.status(400).json({
+                success: false,
+                message: 'District name is required.'
+            });
+        }
+
+        const pool = await getPool();
+        const scope = await getReportScope(pool, req.user.userId);
+
+        const schemes = [
+            { key: 'nhm', label: 'NHM', stored: ['nhm'] },
+            { key: '15th-finance', label: '15th Finance', stored: ['15th-finance', '15th-fc'] },
+            { key: 'pm-abhim', label: 'PM-ABHIM', stored: ['pm-abhim'] },
+            { key: 'pmjvk', label: 'PMJVK', stored: ['pmjvk'] },
+            { key: 'ayush', label: 'AYUSH', stored: ['ayush'] },
+            { key: 'adb', label: 'ADB', stored: ['adb'] },
+            { key: 'ndb', label: 'NDB', stored: ['ndb'] }
+        ];
+
+        const allImages = [];
+
+        for (const scheme of schemes) {
+            const config = schemeConfigs[scheme.key];
+            const tableName = schemeTables[scheme.key];
+            const workIdColumn = config?.fieldToColumn?.workId;
+
+            if (!tableName || !workIdColumn) continue;
+
+            const request = pool.request();
+
+            request.input('DistrictName', sql.NVarChar(255), districtName);
+            request.input('SchemeLabel', sql.NVarChar(100), scheme.label);
+
+            const conditions = [];
+            applyReportScope(scope, request, conditions);
+
+            const scopeCondition = conditions.length
+                ? `AND ${conditions.join(' AND ')}`
+                : '';
+
+            const schemeParams = scheme.stored.map((value, index) => {
+                const param = `scheme${index}`;
+                request.input(param, sql.NVarChar(50), value);
+                return `@${param}`;
+            });
+
+            const result = await request.query(`
+                SELECT
+                    d.DocumentID,
+                    @SchemeLabel AS SchemeLabel,
+                    d.Scheme,
+                    d.WorkID,
+                    d.WorkName,
+                    d.Category,
+                    d.FileName,
+                    d.FileType,
+                    d.FileSize,
+                    d.UploadedAt,
+                    d.UploadedByName,
+                    d.UploadedByRole
+                FROM dbo.WorkDocuments d
+                WHERE d.Scheme IN (${schemeParams.join(', ')})
+                  AND d.IsDeleted = 0
+                  AND d.FileType LIKE 'image/%'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM [dbo].[${tableName}] w
+                      WHERE CONVERT(NVARCHAR(255), w.[${workIdColumn}]) = d.WorkID
+                        AND LTRIM(RTRIM(w.[District])) = @DistrictName
+                        ${scopeCondition}
+                  )
+                ORDER BY d.UploadedAt DESC;
+            `);
+
+            allImages.push(...result.recordset);
+        }
+
+        res.json({
+            success: true,
+            district: districtName,
+            totalImages: allImages.length,
+            images: allImages
+        });
+
+    } catch (error) {
+        console.error('District images fetch error:', error);
+
+        res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.message || 'Unable to fetch district images.'
+        });
+    }
+});
+
+
 // GET: Download or preview a document
 router.get('/:id/download', async (req, res) => {
     try {
@@ -574,6 +676,108 @@ router.delete('/:id', async (req, res) => {
 
         res.status(error.statusCode || 500).json({
             message: error.message || 'Unable to delete document.'
+        });
+    }
+});
+
+// GET: Fetch all uploaded images for a selected scheme
+router.get('/all', async (req, res) => {
+    try {
+        const scheme = String(req.query.scheme || '')
+            .trim()
+            .toLowerCase();
+
+        const config = schemeConfigs[scheme];
+        const tableName = schemeTables[scheme];
+
+        if (!scheme || !config || !tableName) {
+            return res.status(400).json({
+                message: 'Invalid scheme selected.'
+            });
+        }
+
+        const workIdColumn = config.fieldToColumn.workId;
+
+        if (!workIdColumn) {
+            return res.status(400).json({
+                message: 'Work ID mapping is missing.'
+            });
+        }
+
+        const pool = await getPool();
+
+        // Get logged-in user's access scope
+        const scope = await getReportScope(
+            pool,
+            req.user.userId
+        );
+
+        const request = pool.request();
+
+        request.input(
+            'Scheme',
+            sql.NVarChar(50),
+            scheme
+        );
+
+        const conditions = [];
+
+        // Enforce existing role-based access
+        applyReportScope(
+            scope,
+            request,
+            conditions
+        );
+
+        const scopeCondition = conditions.length
+            ? `AND ${conditions.join(' AND ')}`
+            : '';
+
+        const result = await request.query(`
+            SELECT
+                d.DocumentID,
+                d.Scheme,
+                d.WorkID,
+                d.WorkName,
+                d.Category,
+                d.FileName,
+                d.FileType,
+                d.FileSize,
+                d.UploadedBy,
+                d.UploadedAt,
+                d.UploadedByName,
+                d.UploadedByRole
+
+            FROM dbo.WorkDocuments d
+
+            WHERE d.Scheme = @Scheme
+              AND d.IsDeleted = 0
+
+              AND EXISTS (
+                  SELECT 1
+                  FROM [dbo].[${tableName}] w
+
+                  WHERE CONVERT(
+                      NVARCHAR(255),
+                      w.[${workIdColumn}]
+                  ) = d.WorkID
+
+                  ${scopeCondition}
+              )
+
+            ORDER BY d.UploadedAt DESC;
+        `);
+
+        res.json({
+            success: true,
+            documents: result.recordset
+        });
+
+    } catch (error) {
+        console.error('Fetch all scheme images error:', error);
+
+        res.status(error.statusCode || 500).json({
+            message: error.message || 'Unable to fetch scheme images.'
         });
     }
 });

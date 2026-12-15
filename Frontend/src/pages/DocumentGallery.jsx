@@ -98,8 +98,16 @@ export default function DocumentGallery() {
         try {
             setLoadingDocuments(true);
             setError('');
-            const params = new URLSearchParams({ scheme, workId: String(selectedWork.workId) });
-            const response = await apiFetch(`${API_URL}/documents?${params}`);
+
+            const params = new URLSearchParams({ scheme });
+            const url = selectedWork.isAll
+                ? `${API_URL}/documents/all?${params}`
+                : (() => {
+                    params.set('workId', String(selectedWork.workId));
+                    return `${API_URL}/documents?${params}`;
+                })();
+
+            const response = await apiFetch(url);
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Unable to load documents.');
             setDocuments(data.documents || []);
@@ -163,6 +171,14 @@ export default function DocumentGallery() {
     const handleWorkSelect = work => {
         setSelectedWork(work);
         setSearchText(work.nameOfWork || work.workName || String(work.workId));
+        setShowSuggestions(false);
+        setCategory('All');
+        setError('');
+    };
+
+    const handleAllSelect = () => {
+        setSelectedWork({ isAll: true });
+        setSearchText('All');
         setShowSuggestions(false);
         setCategory('All');
         setError('');
@@ -277,6 +293,14 @@ export default function DocumentGallery() {
                                     </button>
                                 )}
                                 {totalPages > 0 && <small className="dg-page-count">Page {page} of {totalPages}</small>}
+                                <button
+                                    type="button"
+                                    className="dm-suggestion dg-all-suggestion"
+                                    onClick={handleAllSelect}
+                                >
+                                    <strong>All</strong>
+                                    <small>View all uploaded images for {scheme.toUpperCase()}</small>
+                                </button>
                             </div>
                         )}
                     </div>
@@ -284,11 +308,21 @@ export default function DocumentGallery() {
 
                 {selectedWork && (
                     <div className="dm-selected-work dg-selected-work">
-                        <h4>Selected Work</h4>
-                        <p><strong>Work ID:</strong> {selectedWork.workId}</p>
-                        <p><strong>Work Name:</strong> {selectedWork.nameOfWork || selectedWork.workName || '-'}</p>
-                        <p><strong>District:</strong> {selectedWork.district || '-'}</p>
-                        <p><strong>Circle:</strong> {selectedWork.circle || '-'}</p>
+                        {selectedWork.isAll ? (
+                            <>
+                                <h4>All Works Selected</h4>
+                                <p><strong>Scheme:</strong> {scheme.toUpperCase()}</p>
+                                <p>Showing all uploaded images for this scheme.</p>
+                            </>
+                        ) : (
+                            <>
+                                <h4>Selected Work</h4>
+                                <p><strong>Work ID:</strong> {selectedWork.workId}</p>
+                                <p><strong>Work Name:</strong> {selectedWork.nameOfWork || selectedWork.workName || '-'}</p>
+                                <p><strong>District:</strong> {selectedWork.district || '-'}</p>
+                                <p><strong>Circle:</strong> {selectedWork.circle || '-'}</p>
+                            </>
+                        )}
                         <button type="button" className="dm-secondary-btn" onClick={() => { setSelectedWork(null); setSearchText(''); setDocuments([]); setCategory('All'); setShowSuggestions(true); }}>
                             Change Work
                         </button>
@@ -300,7 +334,7 @@ export default function DocumentGallery() {
                 <div className="dm-card dg-gallery-card">
                     <div className="dg-gallery-heading">
                         <div>
-                            <h3>Documents for Selected Work</h3>
+                            <h3>{selectedWork.isAll ? `All Images - ${scheme.toUpperCase()}` : 'Documents for Selected Work'}</h3>
                             <p>{documents.length} document(s) uploaded</p>
                         </div>
                         <div className="dg-category-filter">
@@ -317,7 +351,7 @@ export default function DocumentGallery() {
                         <div className="dg-empty-state">
                             <i className="bi bi-folder2-open" aria-hidden="true"></i>
                             <strong>No documents found</strong>
-                            <span>{documents.length ? 'There are no documents in this category.' : 'No documents have been uploaded for this work yet.'}</span>
+                            <span>{documents.length ? 'There are no documents in this category.' : selectedWork.isAll ? 'No images have been uploaded for this scheme yet.' : 'No documents have been uploaded for this work yet.'}</span>
                         </div>
                     ) : (
                         <div className="dg-document-grid">

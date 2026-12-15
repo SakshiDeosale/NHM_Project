@@ -81,7 +81,6 @@ export default function DocumentManagement() {
                 setWorks(data.works || []);
                 setWorkPage(1);
                 setTotalWorkPages(data.pagination?.totalPages || 1);
-                setShowSuggestions(true);
             } catch (err) {
                 if (err.name !== 'AbortError') {
                     setError(err.message);

@@ -119,7 +119,7 @@ function getSchemeTable(scheme) {
 
 
 
-const getReportScope = async (pool, userId) => {
+export const getReportScope = async (pool, userId) => {
     const result = await pool.request()
         .input("UserID", sql.Int, userId)
         .query(`
@@ -199,7 +199,7 @@ const getReportScope = async (pool, userId) => {
 };
 
 
-const applyReportScope = (scope, request, conditions) => {
+export const applyReportScope = (scope, request, conditions) => {
     // SE can access all records.
     if (scope.role === "superintending engineer") {
         return;

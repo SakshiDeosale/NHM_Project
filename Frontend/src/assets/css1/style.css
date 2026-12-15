@@ -6065,3 +6065,632 @@ body.light-mode .guide-card:nth-child(9) .guide-icon {
         minmax(210px, 1fr));
   }
 }
+
+
+/* Charts page styles - keeps the existing dashboard panels and theme */
+
+.charts-panel {
+  min-width: 0;
+}
+
+.charts-canvas-wrap {
+  position: relative;
+  height: 340px;
+  min-height: 300px;
+  padding: 12px 16px 18px;
+}
+
+.charts-empty {
+  display: flex;
+  height: 100%;
+  min-height: 260px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--admin-muted, #64748b);
+  text-align: center;
+}
+
+.charts-empty i {
+  font-size: 2rem;
+  opacity: 0.7;
+}
+
+.charts-summary-card {
+  padding: 18px;
+}
+
+.charts-summary-card .h3 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .charts-canvas-wrap {
+    height: 290px;
+    min-height: 260px;
+    padding: 8px;
+  }
+}
+
+.chart-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.dynamic-chart-bar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--admin-primary);
+  border-radius: 5px 5px 0 0;
+  transition: height 0.4s ease;
+}
+
+.chart-count {
+  font-size: 13px;
+  margin-bottom: 6px;
+  color: var(--admin-text);
+}
+
+/* //Maharashtra Map css */
+.maharashtra-map-page {
+  width: 100%;
+}
+
+/* Summary Cards */
+.map-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.map-summary-card {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.map-summary-card span {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+.map-summary-card strong {
+  color: var(--admin-text);
+  font-size: 25px;
+}
+
+/* Maharashtra Map */
+/* Fixed map dimensions */
+.maharashtra-map-container {
+  width: 100%;
+  height: 720px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+/* Leaflet map */
+.maharashtra-leaflet-map {
+  width: 100%;
+  height: 100%;
+  min-height: 800px;
+  border-radius: 12px;
+}
+
+/* Loading and Error Messages */
+.map-message {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--admin-muted);
+}
+
+/* Permanent District Names */
+.district-name-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #263238 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    1px 1px 2px #ffffff,
+    -1px -1px 2px #ffffff,
+    1px -1px 2px #ffffff,
+    -1px 1px 2px #ffffff;
+}
+
+.district-name-label::before {
+  display: none !important;
+}
+
+/* Project Popup */
+.district-map-popup {
+  min-width: 210px;
+  color: #333;
+}
+
+.district-map-popup h5 {
+  color: #183b56;
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.popup-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #e8f3fc;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.popup-total strong {
+  font-size: 20px;
+  color: #1769aa;
+}
+
+.popup-status-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 2px;
+  font-size: 13px;
+  border-bottom: 1px solid #eeeeee;
+}
+
+/* Map Legend */
+.map-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 14px 5px 3px;
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+.map-legend-dot {
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #ef4444;
+}
+
+/* Project Marker Transition */
+.leaflet-interactive {
+  transition: fill 0.2s ease, stroke 0.2s ease;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .map-summary-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .maharashtra-map-container {
+    height: 500px;
+  }
+
+  .district-name-label {
+    font-size: 8px !important;
+  }
+}
+
+/* Responsive for smaller screens */
+@media (max-width: 768px) {
+  .maharashtra-map-container {
+    height: 480px;
+  }
+
+  .maharashtra-leaflet-map {
+    min-height: 480px;
+  }
+}
+
+@media (max-width: 480px) {
+  .map-summary-card {
+    padding: 12px;
+  }
+
+  .map-summary-card strong {
+    font-size: 21px;
+  }
+
+  .maharashtra-map-container {
+    height: 400px;
+  }
+}
+
+.map-circle-legend {
+  padding: 18px;
+  margin-top: 15px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+}
+
+.map-circle-legend h6 {
+  color: var(--admin-text);
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.map-circle-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px 25px;
+}
+
+.map-circle-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+.map-circle-color {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+/* DistrictWorks Css */
+
+.district-works-page {
+  width: 100%;
+}
+
+/* Summary Cards */
+.district-works-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.district-works-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+}
+
+.district-works-summary-card span {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+.district-works-summary-card strong {
+  color: var(--admin-text);
+  font-size: 22px;
+}
+
+/* Filters */
+.district-works-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(300px, 1.5fr);
+  gap: 20px;
+  padding: 20px;
+}
+
+.district-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.district-filter-field label {
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.district-filter-field .form-select,
+.district-filter-field .form-control,
+.district-filter-field .input-group-text {
+  min-height: 43px;
+}
+
+/* Table Heading */
+.district-works-table-wrapper {
+  padding: 0 20px 20px;
+}
+
+.district-works-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.district-works-table-heading h3 {
+  color: var(--admin-text);
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 5px;
+}
+
+.district-works-table-heading span {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+/* All-Columns Table */
+.district-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 650px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+}
+
+.district-works-table {
+  width: max-content;
+  min-width: 100%;
+  margin-bottom: 0;
+  color: var(--admin-text);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.district-works-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--admin-primary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.district-works-table tbody td {
+  color: var(--admin-text);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-surface);
+}
+
+.district-works-table tbody tr:hover td {
+  background: var(--admin-surface-soft);
+}
+
+.district-sr-column {
+  text-align: center;
+  min-width: 65px;
+}
+
+/* Status */
+.district-work-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-completed {
+  color: #16834a;
+  background: rgba(22, 163, 74, 0.12);
+}
+
+.status-progress {
+  color: #b7791f;
+  background: rgba(217, 145, 30, 0.14);
+}
+
+.status-cancelled {
+  color: #dc3545;
+  background: rgba(220, 53, 69, 0.12);
+}
+
+.status-not-started {
+  color: #64748b;
+  background: rgba(100, 116, 139, 0.14);
+}
+
+.status-default {
+  color: var(--admin-muted);
+  background: var(--admin-surface-soft);
+}
+
+/* Messages */
+.district-works-message {
+  padding: 35px 20px;
+  text-align: center;
+}
+
+/* Pagination */
+.district-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 16px 0 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+.district-pagination-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .district-works-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .district-works-filters {
+    grid-template-columns: 1fr;
+    padding: 15px;
+  }
+
+  .district-works-table-wrapper {
+    padding: 0 15px 15px;
+  }
+
+  .district-works-table-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .district-works-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .district-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Districs images */
+.district-images-page {
+  width: 100%;
+}
+
+.gallery-total {
+  margin: 20px 0;
+  font-size: 15px;
+  color: var(--bs-body-color);
+}
+
+.scheme-gallery {
+  margin-bottom: 30px;
+}
+
+.scheme-gallery-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  border-bottom: 1px solid var(--bs-border-color);
+  padding-bottom: 10px;
+}
+
+.scheme-gallery-heading h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.scheme-gallery-heading span {
+  color: var(--bs-secondary-color);
+  font-size: 13px;
+}
+
+.image-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.gallery-image-card {
+  overflow: hidden;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 12px;
+  background: var(--bs-tertiary-bg);
+}
+
+.gallery-image-card img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  cursor: pointer;
+  display: block;
+}
+
+.gallery-image-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.gallery-image-info strong {
+  font-size: 14px;
+}
+
+.gallery-image-info small {
+  color: var(--bs-secondary-color);
+}
+
+.image-unavailable,
+.gallery-message {
+  padding: 40px 15px;
+  text-align: center;
+  color: var(--bs-secondary-color);
+}
+
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 30px;
+}
+
+.image-lightbox img {
+  max-width: 90%;
+  max-height: 85vh;
+  object-fit: contain;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 15px;
+  right: 25px;
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 38px;
+  cursor: pointer;
+}
+
+@media (max-width: 576px) {
+  .image-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .gallery-image-card img {
+    height: 140px;
+  }
+}

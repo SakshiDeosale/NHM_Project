@@ -23,7 +23,7 @@ import ReportSchemes from './pages/Report/ReportSchemes';
 import SchemeReports from './pages/Report/SchemeReports';
 import SinglePageReport from "./pages/Report/SinglePageReport";
 import SinglePageWorkSearch from "./pages/Report/SinglePageWorkSearch";
-import MarathiWorkReport from './pages/MarathiWorkReport';
+import MarathiWorkReport from './pages/Report/MarathiWorkReport';
 import Forms from "./pages/Master_Form/Forms";
 import NHMForm from "./pages/Master_Form/NHMForm";
 import FifteenthFinanceForm from "./pages/Master_Form/FifteenthFinanceForm";
@@ -46,12 +46,17 @@ import SEProtectedRoute from './components/layout/SEProtectedRoute';
 import UserGuide from "./pages/UserGuide";
 import DocumentManagement from './pages/DocumentManagement';
 import DocumentGallery from './pages/DocumentGallery';
+import MaharashtraMap from './pages/MaharashtraMap.jsx';
+import DistrictWorks from "./pages/DistrictWorks";
+import DistrictImages from "./pages/DistrictImages";
+import ActivityTracker from './components/layout/ActivityTracker';
 
 export default function App() {
   return (
     <ThemeProvider>
       <SidebarProvider>
         <BrowserRouter>
+          <ActivityTracker />
           <Routes>
             {/* Protected Admin Shell */}
             <Route path="/" element={<ProtectedRoute> <AdminLayout /> </ProtectedRoute>}>
@@ -124,6 +129,18 @@ export default function App() {
               />
 
               <Route path="charts" element={<Charts />} />
+              <Route
+                path="/maharashtra-map"
+                element={<MaharashtraMap />}
+              />
+              <Route
+                path="/maharashtra-map/:districtName"
+                element={<DistrictWorks />}
+              />
+              <Route
+                path="/maharashtra-map/:districtName/images"
+                element={<DistrictImages />}
+              />
               <Route path="report" element={<Report />} />
               <Route path="report/:category" element={<ReportSchemes />} />
               <Route
