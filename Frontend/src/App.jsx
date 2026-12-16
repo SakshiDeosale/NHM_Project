@@ -7,7 +7,7 @@ import AdminLayout from './components/layout/AdminLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import AuthLayout from './components/layout/AuthLayout';
 
-import Dashboard from './pages/Dashboard';
+import Dashboard from './pages/Dashboard/Dashboard';
 import Users from './pages/Users';
 import Profile from './pages/Profile';
 import Settings from "./pages/Settings/Settings.jsx";
@@ -44,12 +44,13 @@ import ServerError from './pages/ServerError';
 import OrganizationStructure from "./pages/OrganizationStructure.jsx";
 import SEProtectedRoute from './components/layout/SEProtectedRoute';
 import UserGuide from "./pages/UserGuide";
-import DocumentManagement from './pages/DocumentManagement';
-import DocumentGallery from './pages/DocumentGallery';
-import MaharashtraMap from './pages/MaharashtraMap.jsx';
-import DistrictWorks from "./pages/DistrictWorks";
-import DistrictImages from "./pages/DistrictImages";
+import DocumentManagement from './pages/Document_Management/DocumentManagement';
+import DocumentGallery from './pages/Document_Management/DocumentGallery';
+import MaharashtraMap from './pages/Map/MaharashtraMap.jsx';
+import DistrictWorks from "./pages/Map/DistrictWorks";
+import DistrictImages from "./pages/Map/DistrictImages";
 import ActivityTracker from './components/layout/ActivityTracker';
+import SchemeProjects from './pages/Dashboard/SchemeProjects';
 
 export default function App() {
   return (
@@ -61,6 +62,10 @@ export default function App() {
             {/* Protected Admin Shell */}
             <Route path="/" element={<ProtectedRoute> <AdminLayout /> </ProtectedRoute>}>
               <Route index element={<Dashboard />} />
+              <Route
+                path="scheme-projects/:scheme"
+                element={<SchemeProjects />}
+              />
               <Route path="users" element={<Users />} />
              
               <Route path="profile" element={<Profile />} />

@@ -6694,3 +6694,387 @@ body.light-mode .guide-card:nth-child(9) .guide-icon {
     height: 140px;
   }
 }
+
+/* ========================================
+   DASHBOARD PROJECT TABS
+======================================== */
+
+.project-dashboard-section {
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.project-dashboard-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+.project-dashboard-tab {
+  flex: 1 0 150px;
+  min-height: 85px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.project-dashboard-tab i {
+  font-size: 22px;
+}
+
+.project-dashboard-tab:hover {
+  background: var(--admin-surface-soft);
+  color: var(--admin-primary);
+}
+
+.project-dashboard-tab.active {
+  background: var(--admin-surface-soft);
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
+}
+
+.project-tab-content {
+  min-width: 0;
+}
+
+/* Mobile */
+@media (max-width: 767.98px) {
+  .project-dashboard-tab {
+    flex: 0 0 145px;
+  }
+}
+
+/* =====================================
+   SOURCE OF BUDGET CARDS
+===================================== */
+
+.source-budget-section {
+  width: 100%;
+  padding: 22px 24px;
+  margin-top: 10px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  box-shadow: var(--admin-shadow-sm);
+}
+
+.source-budget-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 22px;
+}
+
+.source-budget-heading h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.source-budget-heading span {
+  font-size: 13px;
+  color: var(--admin-muted);
+}
+
+.source-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.source-budget-card {
+  --budget-color: #2878e8;
+  --budget-light: rgba(40, 120, 232, 0.08);
+
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  overflow: hidden;
+  text-align: left;
+  color: var(--admin-text);
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 15px;
+  box-shadow: var(--admin-shadow-sm);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.source-budget-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--budget-color);
+}
+
+.source-budget-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.10);
+}
+
+.source-budget-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+}
+
+.source-budget-card-heading strong {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.source-budget-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--budget-color);
+  background: var(--budget-light);
+  font-size: 19px;
+}
+
+.source-budget-divider {
+  height: 1px;
+  margin: 15px 0;
+  background: var(--admin-border);
+}
+
+.source-budget-count {
+  color: var(--budget-color);
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* Individual card colors */
+
+.source-budget-card-1 {
+  --budget-color: #2878e8;
+  --budget-light: rgba(40, 120, 232, 0.08);
+}
+
+.source-budget-card-2 {
+  --budget-color: #10ae7c;
+  --budget-light: rgba(16, 174, 124, 0.08);
+}
+
+.source-budget-card-3 {
+  --budget-color: #10a9a4;
+  --budget-light: rgba(16, 169, 164, 0.08);
+}
+
+.source-budget-card-4 {
+  --budget-color: #9349ed;
+  --budget-light: rgba(147, 73, 237, 0.08);
+}
+
+.source-budget-card-5 {
+  --budget-color: #6265ed;
+  --budget-light: rgba(98, 101, 237, 0.08);
+}
+
+.source-budget-card-6 {
+  --budget-color: #ed940c;
+  --budget-light: rgba(237, 148, 12, 0.08);
+}
+
+.source-budget-card-7 {
+  --budget-color: #0d9db5;
+  --budget-light: rgba(13, 157, 181, 0.08);
+}
+
+/* Responsive layout */
+
+@media (max-width: 991px) {
+  .source-budget-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575px) {
+  .source-budget-section {
+    padding: 16px;
+  }
+
+  .source-budget-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .source-budget-card {
+    padding: 17px;
+  }
+}
+/* View Works button inside scheme cards */
+.source-budget-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-border);
+  color: var(--admin-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.source-budget-card:hover .source-budget-action {
+  gap: 12px;
+}
+
+/* Clickable status counts */
+.scheme-count-link {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--admin-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scheme-count-link:hover {
+  background: var(--admin-surface-soft);
+  text-decoration: underline;
+}
+
+/* Scheme Project */
+.scheme-projects-page {
+  padding: 20px;
+  color: var(--admin-text);
+}
+
+.scheme-projects-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.scheme-projects-header h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.scheme-projects-header p {
+  margin: 0;
+  color: var(--admin-muted);
+}
+
+.scheme-projects-total {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+}
+
+.scheme-projects-total span {
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+
+.scheme-projects-total strong {
+  font-size: 24px;
+  color: var(--admin-primary);
+}
+
+.scheme-projects-toolbar {
+  max-width: 450px;
+  margin-bottom: 18px;
+}
+
+.scheme-projects-table-wrapper {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.scheme-projects-table-wrapper table {
+  margin-bottom: 0;
+  color: var(--admin-text);
+  white-space: nowrap;
+}
+
+.scheme-projects-table-wrapper thead th {
+  background: var(--admin-surface-soft);
+  color: var(--admin-text);
+  font-weight: 600;
+}
+
+.scheme-projects-table-wrapper tbody td {
+  color: var(--admin-text);
+}
+
+.project-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: var(--admin-surface-soft);
+  font-size: 12px;
+}
+
+.scheme-projects-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.scheme-projects-pagination span {
+  color: var(--admin-muted);
+}
+
+@media (max-width: 576px) {
+  .scheme-projects-page {
+    padding: 12px;
+  }
+
+  .scheme-projects-header h2 {
+    font-size: 20px;
+  }
+
+  .scheme-projects-pagination {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+}
+

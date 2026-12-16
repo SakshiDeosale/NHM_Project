@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import API_URL, { apiFetch } from "../utils/api";
+import API_URL, { apiFetch } from "../../utils/api";
 
 const schemeOrder = [
     "NHM",

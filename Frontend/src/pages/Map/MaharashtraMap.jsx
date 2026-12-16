@@ -8,7 +8,7 @@ import {
     useMap,
 } from "react-leaflet";
 import { useNavigate } from "react-router-dom";
-import API_URL, { apiFetch } from "../utils/api";
+import API_URL, { apiFetch } from "../../utils/api";
 
 
 const normalizeName = (name) =>

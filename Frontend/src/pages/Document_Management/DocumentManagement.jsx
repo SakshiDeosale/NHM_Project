@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import API_URL, { apiFetch } from '../utils/api';
+import API_URL, { apiFetch } from '../../utils/api';
 
 const SCHEMES = [
     { value: 'nhm', label: 'NHM' },
