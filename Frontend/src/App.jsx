@@ -51,6 +51,7 @@ import DistrictWorks from "./pages/Map/DistrictWorks";
 import DistrictImages from "./pages/Map/DistrictImages";
 import ActivityTracker from './components/layout/ActivityTracker';
 import SchemeProjects from './pages/Dashboard/SchemeProjects';
+import WorkDocuments from "./pages/Dashboard/WorkDocuments";
 
 export default function App() {
   return (
@@ -65,6 +66,10 @@ export default function App() {
               <Route
                 path="scheme-projects/:scheme"
                 element={<SchemeProjects />}
+              />
+              <Route
+                path="scheme-projects/:scheme/:workId/documents"
+                element={<WorkDocuments />}
               />
               <Route path="users" element={<Users />} />
              

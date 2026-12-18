@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import API_URL, { apiFetch } from "../../utils/api";
 
 import { useNavigate } from "react-router-dom";
@@ -195,7 +195,7 @@ const validateWorkId = (workId) => {
 
 };
 
-export default function ADBForm() {
+export default function NHMForm() {
 
     // success modal state
 
@@ -206,6 +206,12 @@ export default function ADBForm() {
     const [form, setForm] = useState(initial);
 
     const [message, setMessage] = useState("");
+    const [workIds, setWorkIds] = useState([]);
+    const [showWorkIdList, setShowWorkIdList] = useState(false);
+    const [loadingWorkIds, setLoadingWorkIds] = useState(false);
+    const [loadingSelectedWork, setLoadingSelectedWork] = useState(false);
+    const printFormRef = useRef(null);
+    const workIdDropdownRef = useRef(null);
     const [circles, setCircles] = useState([]);
     const [districtOptions, setDistrictOptions] = useState([]);
     const [engineeringUsers, setEngineeringUsers] = useState([]);
@@ -491,6 +497,429 @@ export default function ADBForm() {
 
     }, [form]);
 
+    // Close the Work ID suggestions when the user clicks anywhere outside.
+    useEffect(() => {
+        const handleOutsideClick = (event) => {
+            if (workIdDropdownRef.current && !workIdDropdownRef.current.contains(event.target)) {
+                setShowWorkIdList(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleOutsideClick);
+        return () => document.removeEventListener("mousedown", handleOutsideClick);
+    }, []);
+
+    // Use the same works list API as Document Management so each ID has its work name.
+    const fetchWorkIds = async () => {
+        try {
+            setLoadingWorkIds(true);
+            setShowWorkIdList(true);
+
+            const params = new URLSearchParams({
+                scheme: selectedScheme.api,
+                page: "1",
+                pageSize: "100"
+            });
+            const response = await apiFetch(`${API_URL}/reports/single-page/list?${params}`);
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || "Unable to load Work IDs.");
+            }
+
+            setWorkIds(Array.isArray(result.works) ? result.works : []);
+        } catch (error) {
+            console.error("Work ID list error:", error);
+            setMessage(error.message || "Unable to load Work IDs.");
+        } finally {
+            setLoadingWorkIds(false);
+        }
+    };
+
+    // Select an existing Work ID and load its saved information.
+    const selectWorkId = async (workId) => {
+        try {
+            setLoadingSelectedWork(true);
+            setShowWorkIdList(false);
+            setMessage("");
+
+            const response = await apiFetch(
+                `${schemeApiUrl}/${encodeURIComponent(workId)}${schemeQuery}`
+            );
+            const result = await response.json();
+
+            if (!response.ok || !result.success || !result.work) {
+                throw new Error(result.message || "Unable to load selected work.");
+            }
+
+            const record = result.work;
+            const toDateInput = (value) => {
+                if (!value) return "";
+                const date = new Date(value);
+                if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+                return date.toISOString().slice(0, 10);
+            };
+
+            const nextForm = { ...initial, ...record };
+            Object.keys(nextForm).forEach((key) => {
+                if (key.toLowerCase().endsWith("date") && nextForm[key]) {
+                    nextForm[key] = toDateInput(nextForm[key]);
+                } else if (nextForm[key] === null || nextForm[key] === undefined) {
+                    nextForm[key] = "";
+                } else if (typeof initial[key] === "string") {
+                    nextForm[key] = String(nextForm[key]);
+                }
+            });
+
+            setForm(nextForm);
+            setMessage(`Work ID ${workId} loaded successfully.`);
+        } catch (error) {
+            console.error("Selected work loading error:", error);
+            setMessage(error.message || "Unable to load selected work.");
+        } finally {
+            setLoadingSelectedWork(false);
+        }
+    };
+
+    // Print the current form, or a blank copy of the same form.
+    const handlePrint = (blank = false) => {
+        const source = printFormRef.current;
+
+        if (!source) {
+            setMessage("Form is not ready to print. Please refresh and try again.");
+            return;
+        }
+
+        // Clone the form and copy the live values from React controls.
+        const clonedForm = source.cloneNode(true);
+
+        const sourceInputs = source.querySelectorAll("input");
+        const clonedInputs = clonedForm.querySelectorAll("input");
+
+        sourceInputs.forEach((input, index) => {
+            const copy = clonedInputs[index];
+            if (!copy) return;
+
+            if (input.type === "checkbox" || input.type === "radio") {
+                const checked = !blank && input.checked;
+                copy.checked = checked;
+                if (checked) copy.setAttribute("checked", "");
+                else copy.removeAttribute("checked");
+            } else {
+                const value = blank ? "" : input.value;
+                copy.value = value;
+                copy.setAttribute("value", value);
+            }
+        });
+
+        const sourceTextareas = source.querySelectorAll("textarea");
+        const clonedTextareas = clonedForm.querySelectorAll("textarea");
+
+        sourceTextareas.forEach((textarea, index) => {
+            const copy = clonedTextareas[index];
+            if (!copy) return;
+
+            const value = blank ? "" : textarea.value;
+            copy.value = value;
+            copy.textContent = value;
+        });
+
+        const sourceSelects = source.querySelectorAll("select");
+        const clonedSelects = clonedForm.querySelectorAll("select");
+
+        sourceSelects.forEach((select, index) => {
+            const copy = clonedSelects[index];
+            if (!copy) return;
+
+            const selectedValue = blank ? "" : select.value;
+
+            Array.from(copy.options).forEach((option) => {
+                const selected = option.value === selectedValue;
+                option.selected = selected;
+
+                if (selected) option.setAttribute("selected", "");
+                else option.removeAttribute("selected");
+            });
+        });
+
+        // Remove controls that are not part of the printable form.
+        clonedForm
+            .querySelectorAll("button, .work-id-list")
+            .forEach((element) => element.remove());
+
+        // Remove app-specific inline styles. The print window uses its own
+        // stylesheet so dark-mode/application CSS cannot hide the form.
+        clonedForm.querySelectorAll("[style]").forEach((element) => {
+            element.removeAttribute("style");
+        });
+
+        const printWindow = window.open("", "_blank", "width=1200,height=900");
+
+        if (!printWindow) {
+            setMessage("Please allow pop-ups to print the form.");
+            return;
+        }
+
+        printWindow.document.open();
+        printWindow.document.write(`<!DOCTYPE html>
+            <html>
+                <head>
+                    <meta charset="UTF-8" />
+                    <meta name="viewport" content="width=device-width, initial-scale=1" />
+                    <title>${blank ? "Blank Form" : "Project Form"}</title>
+                    <style>
+                        * {
+                            box-sizing: border-box !important;
+                            visibility: visible !important;
+                            opacity: 1 !important;
+                            filter: none !important;
+                            transform: none !important;
+                            text-shadow: none !important;
+                            box-shadow: none !important;
+                        }
+
+                        html,
+                        body {
+                            display: block !important;
+                            width: 100% !important;
+                            height: auto !important;
+                            min-height: 0 !important;
+                            margin: 0 !important;
+                            padding: 0 !important;
+                            overflow: visible !important;
+                            background: #ffffff !important;
+                            background-color: #ffffff !important;
+                            color: #111111 !important;
+                            color-scheme: light !important;
+                            font-family: Arial, Helvetica, sans-serif !important;
+                            font-size: 11px !important;
+                        }
+
+                        body {
+                            padding: 10px !important;
+                        }
+
+                        form,
+                        .app,
+                        .main,
+                        .page {
+                            display: block !important;
+                            position: static !important;
+                            width: 100% !important;
+                            max-width: none !important;
+                            height: auto !important;
+                            min-height: 0 !important;
+                            margin: 0 !important;
+                            padding: 0 !important;
+                            overflow: visible !important;
+                            background: #ffffff !important;
+                            color: #111111 !important;
+                        }
+
+                        .pagebar {
+                            display: block !important;
+                            margin: 0 0 12px !important;
+                            padding: 0 0 8px !important;
+                            border-bottom: 2px solid #333333 !important;
+                        }
+
+                        h1 {
+                            display: block !important;
+                            margin: 0 !important;
+                            color: #111111 !important;
+                            font-size: 20px !important;
+                        }
+
+                        .section {
+                            display: block !important;
+                            position: static !important;
+                            width: 100% !important;
+                            height: auto !important;
+                            margin: 0 0 12px !important;
+                            padding: 0 !important;
+                            overflow: visible !important;
+                            border: 1px solid #888888 !important;
+                            border-radius: 3px !important;
+                            background: #ffffff !important;
+                            color: #111111 !important;
+                            break-inside: auto !important;
+                            page-break-inside: auto !important;
+                        }
+
+                        .section-title {
+                            display: block !important;
+                            padding: 7px 9px !important;
+                            border-bottom: 1px solid #888888 !important;
+                            background: #eeeeee !important;
+                            color: #111111 !important;
+                            font-weight: 700 !important;
+                        }
+
+                        .section-body {
+                            display: block !important;
+                            padding: 9px !important;
+                            background: #ffffff !important;
+                            color: #111111 !important;
+                        }
+
+                        .row {
+                            display: grid !important;
+                            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                            gap: 8px 10px !important;
+                            width: 100% !important;
+                            margin: 0 0 9px !important;
+                        }
+
+                        .row.three {
+                            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                        }
+
+                        .row.six {
+                            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                        }
+
+                        .row.seven {
+                            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                        }
+
+                        .field {
+                            display: block !important;
+                            min-width: 0 !important;
+                            margin: 0 0 7px !important;
+                            color: #111111 !important;
+                        }
+
+                        .field label,
+                        label {
+                            display: block !important;
+                            margin: 0 0 3px !important;
+                            color: #222222 !important;
+                            font-size: 10px !important;
+                            font-weight: 700 !important;
+                        }
+
+                        input,
+                        select,
+                        textarea,
+                        .readonly {
+                            display: block !important;
+                            width: 100% !important;
+                            min-height: 25px !important;
+                            margin: 0 !important;
+                            padding: 4px 6px !important;
+                            border: 1px solid #999999 !important;
+                            border-radius: 2px !important;
+                            background: #ffffff !important;
+                            background-color: #ffffff !important;
+                            color: #111111 !important;
+                            -webkit-text-fill-color: #111111 !important;
+                            font: 10px Arial, Helvetica, sans-serif !important;
+                            appearance: none !important;
+                        }
+
+                        textarea {
+                            min-height: 38px !important;
+                            resize: none !important;
+                            white-space: pre-wrap !important;
+                        }
+
+                        select {
+                            background-image: none !important;
+                        }
+
+                        .summary {
+                            display: grid !important;
+                            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                            gap: 10px !important;
+                        }
+
+                        .card {
+                            display: block !important;
+                            min-width: 0 !important;
+                            padding: 8px !important;
+                            border: 1px solid #999999 !important;
+                            background: #ffffff !important;
+                            color: #111111 !important;
+                        }
+
+                        .card h3 {
+                            margin: 0 0 7px !important;
+                            color: #111111 !important;
+                            font-size: 12px !important;
+                        }
+
+                        .sum {
+                            display: flex !important;
+                            justify-content: space-between !important;
+                            gap: 8px !important;
+                            padding: 4px 0 !important;
+                            border-bottom: 1px solid #dddddd !important;
+                            color: #111111 !important;
+                        }
+
+                        .progress,
+                        .bottom,
+                        button,
+                        .work-id-list {
+                            display: none !important;
+                        }
+
+                        p,
+                        small,
+                        span,
+                        b,
+                        em,
+                        strong {
+                            color: #111111 !important;
+                        }
+
+                        @page {
+                            size: A4 landscape;
+                            margin: 8mm;
+                        }
+
+                        @media print {
+                            html,
+                            body {
+                                background: #ffffff !important;
+                                color: #111111 !important;
+                            }
+
+                            .section,
+                            .card,
+                            .field {
+                                break-inside: avoid !important;
+                                page-break-inside: avoid !important;
+                            }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <h1 style="display:none">${blank ? "Blank Form" : "Project Form"}</h1>
+                    ${clonedForm.outerHTML}
+                </body>
+            </html>
+        `);
+
+        printWindow.document.close();
+
+        // Print once after the standalone document has loaded.
+        let hasPrinted = false;
+        const printWhenReady = () => {
+            if (hasPrinted || printWindow.closed) return;
+            hasPrinted = true;
+            printWindow.focus();
+            printWindow.print();
+        };
+
+        printWindow.onload = () => {
+            setTimeout(printWhenReady, 300);
+        };
+
+        // Fallback for browsers that do not fire onload as expected.
+        setTimeout(printWhenReady, 1500);
+    };
+
     const save = async () => {
 
         // Validate Work ID before proceeding
@@ -584,7 +1013,7 @@ export default function ADBForm() {
                         )}
 
                         <form
-
+                            ref={printFormRef}
                             onSubmit={(e) => {
 
                                 e.preventDefault();
@@ -615,37 +1044,79 @@ export default function ADBForm() {
 
                                     </Field>
 
-                                    <Field label="Work Id" required>
+                                    <div ref={workIdDropdownRef} style={{ position: "relative", minWidth: 0 }}>
+                                        <Field label="Work Id" required>
 
-                                        <input
+                                            <input
 
-                                            type="text"
+                                                type="text"
 
-                                            name="workId"
+                                                name="workId"
 
-                                            inputMode="numeric"
+                                                inputMode="numeric"
 
-                                            value={form.workId}
+                                                value={form.workId}
+                                                onFocus={fetchWorkIds}
+                                                onChange={(e) => {
 
-                                            onChange={(e) => {
+                                                    const value = e.target.value;
 
-                                                const value = e.target.value;
+                                                    if (/^\d*$/.test(value)) {
 
-                                                if (/^\d*$/.test(value)) {
+                                                        set("workId", value);
 
-                                                    set("workId", value);
+                                                    }
 
-                                                }
+                                                }}
 
-                                            }}
+                                                placeholder="Enter Work ID"
 
-                                            placeholder="Enter Work ID"
+                                                required
 
-                                            required
-
-                                        />
-
-                                    </Field>
+                                            />
+                                            {showWorkIdList && (
+                                                <div className="work-id-list" style={{
+                                                    position: "absolute", top: "100%", left: 0, right: 0,
+                                                    marginTop: "6px", maxHeight: "240px", overflowY: "auto",
+                                                    border: "1px solid var(--admin-border, #d1d5db)", borderRadius: "10px",
+                                                    background: "var(--admin-surface, #fff)", zIndex: 1000,
+                                                    boxShadow: "0 10px 28px rgba(0,0,0,0.14)"
+                                                }}>
+                                                    {loadingWorkIds ? (
+                                                        <div style={{ padding: "10px" }}>Loading Work IDs...</div>
+                                                    ) : workIds.length === 0 ? (
+                                                        <div style={{ padding: "10px" }}>No existing Work IDs found.</div>
+                                                    ) : workIds.map((item, index) => {
+                                                        const id = item.workId ?? item.WorkID ?? item.WorkId;
+                                                        const workName = item.nameOfWork ?? item.workName ?? item.NameOfWork ?? item.WorkName ?? "Work name not available";
+                                                        return (
+                                                            <button
+                                                                key={`${id}-${index}`}
+                                                                type="button"
+                                                                disabled={loadingSelectedWork}
+                                                                onClick={() => selectWorkId(id)}
+                                                                style={{
+                                                                    display: "flex", flexDirection: "column", alignItems: "stretch",
+                                                                    width: "100%", padding: "11px 14px", border: 0,
+                                                                    borderBottom: "1px solid var(--admin-border, #e5e7eb)",
+                                                                    background: "var(--admin-surface, #fff)", color: "var(--admin-text, #222)",
+                                                                    textAlign: "left", cursor: "pointer", gap: "4px"
+                                                                }}
+                                                            >
+                                                                <span style={{ fontWeight: 700, fontSize: "14px", color: "var(--admin-primary, #2563eb)" }}>
+                                                                    Work ID: {id}
+                                                                </span>
+                                                                <span style={{ fontSize: "13px", lineHeight: 1.4, color: "var(--admin-text, #374151)" }}>
+                                                                    {workName}
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                            {loadingSelectedWork && <small>Loading selected work...</small>}
+                                        </Field>
+                                    </div>
 
 
                                     <Field label="Circle" required>
@@ -1675,23 +2146,14 @@ export default function ADBForm() {
 
                                 <button className="save" type="submit">
 
-                                    ▣ Save
+                                    Save
 
                                 </button>
 
-                                {/* <button
+                                <button className="reset" type="button" onClick={() => handlePrint(false)}>
+                                    Print
+                                </button>
 
-                className="update"
-
-                type="button"
-
-                onClick={() => save("update")}
-
-              >
-
-                ✓ Update
-
-              </button> */}
 
                                 <button className="reset" type="button" onClick={reset}>
 

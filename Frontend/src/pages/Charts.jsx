@@ -221,7 +221,7 @@ export default function Charts() {
         <div className="small mt-1">This page requires the authenticated backend endpoint <code>/api/charts/dashboard</code>. The endpoint must return aggregated data from your scheme tables.</div>
       </div>}
 
-      <section className="row g-3 mt-1">
+      {/* <section className="row g-3 mt-1">
         {[
           ['Total Works', summary.totalWorks],
           ['Completed Works', summary.completedWorks],
@@ -235,7 +235,7 @@ export default function Charts() {
             </div>
           </div>
         ))}
-      </section>
+      </section> */}
 
       {loading && <div className="text-center py-4"><span className="spinner-border spinner-border-sm me-2" />Loading analytics...</div>}
 

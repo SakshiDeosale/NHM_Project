@@ -277,4 +277,139 @@ router.post("/", async (req, res) => {
     }
 });
 
+
+// GET: Fetch all existing Work IDs for the selected scheme.
+router.get("/work-ids", async (req, res) => {
+    try {
+        const config = getSchemeConfig(req, res);
+        if (!config) return;
+
+        const columns = await getTableColumns(
+            await getPool(),
+            config.table
+        );
+
+        const workIdColumn = config.fieldToColumn.workId;
+
+        const actualColumn = columns.find(
+            (column) =>
+                column.COLUMN_NAME.toLowerCase() ===
+                String(workIdColumn || "").toLowerCase()
+        );
+
+        if (!actualColumn) {
+            return res.status(400).json({
+                success: false,
+                message: "Work ID column not found."
+            });
+        }
+
+        const pool = await getPool();
+
+        const result = await pool.request().query(`
+            SELECT DISTINCT
+                [${actualColumn.COLUMN_NAME}] AS workId
+            FROM [dbo].[${config.table}]
+            WHERE [${actualColumn.COLUMN_NAME}] IS NOT NULL
+            ORDER BY workId;
+        `);
+
+        return res.json({
+            success: true,
+            workIds: result.recordset
+        });
+
+    } catch (error) {
+        console.error("Work ID list error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch Work IDs."
+        });
+    }
+});
+
+
+// GET: Fetch complete saved form details using Work ID.
+router.get("/:workId", async (req, res) => {
+    try {
+        const config = getSchemeConfig(req, res);
+        if (!config) return;
+
+        const workId = String(req.params.workId || "").trim();
+
+        if (!workId) {
+            return res.status(400).json({
+                success: false,
+                message: "Work ID is required."
+            });
+        }
+
+        const pool = await getPool();
+        const columns = await getTableColumns(pool, config.table);
+
+        const actualColumns = new Set(
+            columns.map((column) => column.COLUMN_NAME.toLowerCase())
+        );
+
+        const workIdColumn = config.fieldToColumn.workId;
+
+        if (!workIdColumn ||
+            !actualColumns.has(workIdColumn.toLowerCase())) {
+            return res.status(400).json({
+                success: false,
+                message: "Work ID column not configured correctly."
+            });
+        }
+
+        // Return database columns using frontend form field names.
+        const selectFields = Object.entries(config.fieldToColumn)
+            .filter(([formKey, dbColumn]) =>
+                actualColumns.has(String(dbColumn).toLowerCase())
+            )
+            .map(([formKey, dbColumn]) =>
+                `[${columns.find(
+                    column => column.COLUMN_NAME.toLowerCase() ===
+                        dbColumn.toLowerCase()
+                ).COLUMN_NAME}] AS [${formKey}]`
+            );
+
+        const result = await pool.request()
+            .input("workId", sql.NVarChar(sql.MAX), workId)
+            .query(`
+                SELECT TOP 1
+                    ${selectFields.join(", ")}
+                FROM [dbo].[${config.table}]
+                WHERE TRY_CONVERT(
+                    NVARCHAR(MAX),
+                    [${columns.find(
+                column => column.COLUMN_NAME.toLowerCase() ===
+                    workIdColumn.toLowerCase()
+            ).COLUMN_NAME}]
+                ) = @workId;
+            `);
+
+        if (!result.recordset.length) {
+            return res.status(404).json({
+                success: false,
+                message: "Work ID not found."
+            });
+        }
+
+        return res.json({
+            success: true,
+            work: result.recordset[0]
+        });
+
+    } catch (error) {
+        console.error("Fetch work details error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch work details."
+        });
+    }
+});
+
+
 export default router;

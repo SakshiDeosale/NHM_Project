@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import API_URL, { apiFetch } from "../../utils/api";
+import * as XLSX from 'xlsx';
 
 const API_BASE_URL = `${API_URL}/reports`;
 
@@ -117,6 +118,7 @@ const getColumnLabel = (key) => {
 
 export default function SchemeReports() {
     const { category, scheme } = useParams();
+    const navigate = useNavigate();
 
     const categoryNames = {
         mrp: 'Master Reports',
@@ -417,6 +419,186 @@ export default function SchemeReports() {
         fetchReport(1, newPageSize);
     };
 
+    const getAllFilteredRows = async () => {
+        const exportPageSize = 100;
+        const params = new URLSearchParams();
+
+        params.set('page', '1');
+        params.set('pageSize', String(exportPageSize));
+        params.set('scheme', scheme);
+
+        Object.entries(filters).forEach(([key, value]) => {
+            if (value !== '' && value !== null && value !== undefined) {
+                params.set(key, String(value));
+            }
+        });
+
+        const firstResponse = await apiFetch(
+            `${API_BASE_URL}/filter?${params.toString()}`
+        );
+
+        if (!firstResponse.ok) {
+            throw new Error('Failed to retrieve filtered report data.');
+        }
+
+        const firstResult = await firstResponse.json();
+        let allRows = firstResult.data || [];
+
+        for (let currentPage = 2; currentPage <= firstResult.totalPages; currentPage++) {
+            params.set('page', String(currentPage));
+
+            const response = await apiFetch(
+                `${API_BASE_URL}/filter?${params.toString()}`
+            );
+
+            if (!response.ok) {
+                throw new Error(`Failed to retrieve page ${currentPage}.`);
+            }
+
+            const result = await response.json();
+            allRows = [...allRows, ...(result.data || [])];
+        }
+
+        return allRows;
+    };
+
+    const handleDownloadExcel = async () => {
+        try {
+            setLoading(true);
+
+            const allRows = await getAllFilteredRows();
+
+            if (!allRows.length) {
+                alert('No records available to download.');
+                return;
+            }
+
+            const exportColumns = visibleColumns;
+
+            const excelData = allRows.map((row, index) => {
+                const formattedRow = { 'Sr. No.': index + 1 };
+
+                exportColumns.forEach((column) => {
+                    formattedRow[getColumnLabel(column)] = row[column] ?? '';
+                });
+
+                return formattedRow;
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            const workbook = XLSX.utils.book_new();
+
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Report');
+
+            XLSX.writeFile(
+                workbook,
+                `${schemeName}_Filtered_Report.xlsx`
+            );
+        } catch (err) {
+            alert(err.message || 'Excel download failed.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handlePrint = async () => {
+        try {
+            setLoading(true);
+
+            const allRows = await getAllFilteredRows();
+
+            if (!allRows.length) {
+                alert('No records available to print.');
+                return;
+            }
+
+            const printWindow = window.open('', '_blank');
+
+            if (!printWindow) {
+                alert('Please allow pop-ups to print the report.');
+                return;
+            }
+
+            const escapeHtml = (value) =>
+                String(value ?? '-').replace(/[&<>"']/g, (char) => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[char]);
+
+            const headers = visibleColumns.map(
+                (column) => `<th>${escapeHtml(getColumnLabel(column))}</th>`
+            ).join('');
+
+            const rows = allRows.map((row) => `
+            <tr>
+                ${visibleColumns.map((column) =>
+                `<td>${escapeHtml(row[column])}</td>`
+            ).join('')}
+            </tr>
+        `).join('');
+
+            printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>${escapeHtml(schemeName)} Report</title>
+                <style>
+                    body { font-family: Arial, sans-serif; padding: 20px; }
+                    h2 { text-align: center; }
+                    table { width: 100%; border-collapse: collapse; }
+                    th, td {
+                        border: 1px solid #999;
+                        padding: 6px;
+                        font-size: 10px;
+                        text-align: left;
+                    }
+                    th { background: #eee; }
+                    @media print {
+                        body { padding: 0; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h2>${escapeHtml(schemeName)} Report</h2>
+                <p>Total Records: ${allRows.length}</p>
+                <table>
+                    <thead><tr>${headers}</tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </body>
+            </html>
+        `);
+
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+        } catch (err) {
+            alert(err.message || 'Unable to print report.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleViewAll = (row) => {
+        if (!row.workId) {
+            alert('Work ID is not available for this record.');
+            return;
+        }
+
+        navigate(
+            `/scheme-projects/${scheme}/${encodeURIComponent(row.workId)}/documents`,
+            {
+                state: {
+                    workName: row.NameOfWork || '',
+                    schemeName
+                }
+            }
+        );
+    };
+
     const filterFields = [
         { key: 'circle', label: 'Circle', optionsKey: 'circles', placeholder: 'Select Circle' },
         { key: 'budgetYear', label: 'Budget Year', optionsKey: 'budgetYears', placeholder: 'Select Budget Year' },
@@ -575,6 +757,8 @@ export default function SchemeReports() {
                         />
                     </button>
 
+            
+
                     {showColumnSelector && (
                         <div className="column-selector-panel">
                             <div className="column-selector-header">
@@ -636,6 +820,8 @@ export default function SchemeReports() {
                                             {getColumnLabel(column)}
                                         </th>
                                     ))}
+
+                                    <th className="text-nowrap">Documents</th>
                                 </tr>
                             </thead>
 
@@ -644,7 +830,7 @@ export default function SchemeReports() {
                                 {!hasSearched ? (
                                     <tr>
                                         <td
-                                            colSpan={Math.max(visibleColumns.length, 1)}
+                                            colSpan={Math.max(visibleColumns.length + 1, 1)}
                                             className="text-center py-4"
                                         >
                                             Select a filter and click OK to view records.
@@ -653,7 +839,7 @@ export default function SchemeReports() {
                                 ) : reportData.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={Math.max(visibleColumns.length, 1)}
+                                            colSpan={Math.max(visibleColumns.length + 1, 1)}
                                             className="text-center py-4"
                                         >
                                             No matching records found.
@@ -675,6 +861,17 @@ export default function SchemeReports() {
                                                         : String(row[column])}
                                                 </td>
                                             ))}
+
+                                            <td className="text-nowrap">
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-outline-primary"
+                                                    onClick={() => handleViewAll(row)}
+                                                >
+                                                    <i className="bi bi-eye me-1"></i>
+                                                    View All
+                                                </button>
+                                            </td>
                                         </tr>
                                     ))
                                 )}
@@ -742,11 +939,31 @@ export default function SchemeReports() {
                 )}
             </section>
 
-            <div className="mt-3">
+            <div className="d-flex flex-wrap gap-2 mt-3">
                 <Link to={`/report/${category}`} className="btn btn-light">
                     <i className="bi bi-arrow-left me-2" />
                     Back to Schemes
                 </Link>
+
+                    <button
+                        type="button"
+                        className="btn btn-success"
+                        onClick={handleDownloadExcel}
+                        disabled={!hasSearched || loading}
+                    >
+                        <i className="bi bi-file-earmark-excel me-2"></i>
+                        Download Excel
+                    </button>     
+
+                <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handlePrint}
+                    disabled={!hasSearched || loading}
+                >
+                    <i className="bi bi-printer me-2"></i>
+                    Print
+                </button>           
             </div>
         </>
     );
