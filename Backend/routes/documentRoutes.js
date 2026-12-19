@@ -3,6 +3,10 @@ import express from 'express';
 import multer from 'multer';
 import { getPool, sql } from '../config/db.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
+import {
+    getReportScope,
+    applyReportScope
+} from '../middleware/workAccess.js';
 
 import nhmConfig from '../scheme-config/nhmConfig.js';
 import fifteenthFinanceConfig from '../scheme-config/FifteenthFinanceConfig.js';
@@ -74,172 +78,6 @@ const upload = multer({
         }
     }
 });
-
-// Get user's role and assigned scope
-async function getReportScope(pool, userId) {
-    const result = await pool.request()
-        .input('UserID', sql.Int, userId)
-        .query(`
-            SELECT
-                UserID,
-                FirstName,
-                MiddleName,
-                Surname,
-                Designation,
-                Circle,
-                District,
-                IsActive
-            FROM dbo.Users
-            WHERE UserID = @UserID;
-        `);
-
-    const user = result.recordset[0];
-
-    if (!user || (user.IsActive !== true && user.IsActive !== 1)) {
-        const error = new Error('User account is inactive or unavailable.');
-        error.statusCode = 403;
-        throw error;
-    }
-
-    const role = String(user.Designation || '').trim().toLowerCase();
-
-    const name = [
-        user.FirstName,
-        user.MiddleName,
-        user.Surname
-    ]
-        .filter(value => value && String(value).trim())
-        .map(value => String(value).trim())
-        .join(' ');
-
-    if (role === 'superintending engineer') {
-        return {
-            role,
-            name,
-            designation: user.Designation,
-            circle: null,
-            district: null
-        };
-    }
-
-    if ([
-        'executive engineer',
-        'deputy engineer',
-        'junior engineer',
-        'mla',
-        'mp',
-        'contractor'
-    ].includes(role)) {
-        return {
-            role,
-            name,
-            designation: user.Designation,
-            circle: user.Circle ? String(user.Circle).trim() : null,
-            district: user.District ? String(user.District).trim() : null
-        };
-    }
-
-    const error = new Error('This role is not authorized.');
-    error.statusCode = 403;
-    throw error;
-}
-
-// Apply the same report access restrictions
-function applyReportScope(scope, request, conditions) {
-    if (scope.role === 'superintending engineer') return;
-
-    const addNameCondition = (columns) => {
-        if (!scope.name) {
-            const error = new Error('Logged-in user name is missing.');
-            error.statusCode = 403;
-            throw error;
-        }
-
-        request.input('assignedName', sql.NVarChar(255), scope.name);
-
-        conditions.push(
-            `(${columns.map(column =>
-                `LTRIM(RTRIM([${column}])) = @assignedName`
-            ).join(' OR ')})`
-        );
-    };
-
-    if (scope.role === 'executive engineer') {
-        const access = [];
-
-        if (scope.circle) {
-            request.input('assignedCircle', sql.NVarChar(255), scope.circle);
-            access.push('[Circle] = @assignedCircle');
-        }
-
-        if (scope.name) {
-            request.input('assignedName', sql.NVarChar(255), scope.name);
-            access.push('LTRIM(RTRIM([EEName])) = @assignedName');
-        }
-
-        if (!access.length) {
-            const error = new Error('No Circle or name is assigned.');
-            error.statusCode = 403;
-            throw error;
-        }
-
-        conditions.push(`(${access.join(' OR ')})`);
-        return;
-    }
-
-    if (
-        scope.role === 'deputy engineer' ||
-        scope.role === 'junior engineer'
-    ) {
-        const access = [];
-
-        const nameColumn = scope.role === 'deputy engineer'
-            ? 'DEName'
-            : 'JEName';
-
-        if (scope.district) {
-            request.input('assignedDistrict', sql.NVarChar(255), scope.district);
-            access.push('[District] = @assignedDistrict');
-        }
-
-        if (scope.name) {
-            request.input('assignedName', sql.NVarChar(255), scope.name);
-            access.push(`LTRIM(RTRIM([${nameColumn}])) = @assignedName`);
-        }
-
-        if (!access.length) {
-            const error = new Error('No District or name is assigned.');
-            error.statusCode = 403;
-            throw error;
-        }
-
-        conditions.push(`(${access.join(' OR ')})`);
-        return;
-    }
-
-    if (scope.role === 'mla') {
-        addNameCondition(['MLAName']);
-        return;
-    }
-
-    if (scope.role === 'mp') {
-        addNameCondition(['MPName']);
-        return;
-    }
-
-    if (scope.role === 'contractor') {
-        addNameCondition([
-            'Contractor',
-            'ElectricalContractor',
-            'FurnitureContractor'
-        ]);
-        return;
-    }
-
-    const error = new Error('Unauthorized access.');
-    error.statusCode = 403;
-    throw error;
-}
 
 // Helper: verify work and retrieve its actual name
 async function getAuthorizedWork(pool, scheme, workId, scope) {
@@ -325,7 +163,7 @@ router.post('/upload', upload.array('files', 10), async (req, res) => {
         const uploader = {
             UserID: req.user.userId,
             UploadedByName: scope.name,
-            UploadedByRole: scope.designation
+            UploadedByRole: scope.role
         };
 
         if (!uploader.UploadedByName || !uploader.UploadedByRole) {

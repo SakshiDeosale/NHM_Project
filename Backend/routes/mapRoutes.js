@@ -5,7 +5,7 @@ import { authenticateToken } from '../middleware/authMiddleware.js';
 import {
     getReportScope,
     applyReportScope
-} from './reportRoutes.js';
+} from '../middleware/workAccess.js';
 
 const router = express.Router();
 

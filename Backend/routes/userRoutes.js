@@ -71,7 +71,7 @@ function validateUser({
 }
 
 // GET: Display active users
-router.get("/", async (req, res) => {
+router.get("/", requireSE, async (req, res) => {
     try {
         const pool = await getPool();
 
@@ -358,7 +358,7 @@ router.put("/:id", requireSE, upload.single("photo"), async (req, res) => {
 });
 
 // GET: Retrieve a user's photo
-router.get("/:id/photo", async (req, res) => {
+router.get("/:id/photo", requireSE, async (req, res) => {
     try {
         const userID = Number(req.params.id);
 

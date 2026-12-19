@@ -1,6 +1,10 @@
 import express from "express";
 import { getPool } from "../config/db.js";
 import { authenticateToken } from "../middleware/authMiddleware.js";
+import {
+    getWorkAccessScope,
+    applyWorkAccessScope
+} from "../middleware/workAccess.js";
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -15,23 +19,25 @@ const schemes = [
     { id: "ndb", name: "NDB", table: "NDB" },
 ];
 
-router.get("/scheme-status", async (req, res) => { 
+router.get("/scheme-status", async (req, res) => {
     try {
         const pool = await getPool();
 
+        // Get logged-in user's role and name
+        const scope = await getWorkAccessScope(pool, req.user.userId);
+
         const users = await Promise.all(
             schemes.map(async (scheme) => {
-                // Check whether the table contains ActualStatus.
                 const columnCheck = await pool
                     .request()
                     .input("tableName", scheme.table)
                     .query(`
-            SELECT COUNT(*) AS columnCount
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = 'dbo'
-              AND TABLE_NAME = @tableName
-              AND COLUMN_NAME = 'ActualStatus'
-          `);
+                        SELECT COUNT(*) AS columnCount
+                        FROM INFORMATION_SCHEMA.COLUMNS
+                        WHERE TABLE_SCHEMA = 'dbo'
+                          AND TABLE_NAME = @tableName
+                          AND COLUMN_NAME = 'ActualStatus'
+                    `);
 
                 if (columnCheck.recordset[0].columnCount === 0) {
                     throw new Error(
@@ -39,53 +45,65 @@ router.get("/scheme-status", async (req, res) => {
                     );
                 }
 
-                // Table name comes only from the predefined scheme list.
-                const result = await pool.request().query(`
-          SELECT
-            COALESCE(SUM(CASE
-              WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
-                   IN ('COMPLETE', 'COMPLETED')
-              THEN 1 ELSE 0
-            END), 0) AS COMPLETE,
+                // Apply role-based access conditions
+                const request = pool.request();
+                const conditions = [];
 
-            COALESCE(SUM(CASE
-              WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
-                   IN ('PROGRESS', 'IN PROGRESS')
-              THEN 1 ELSE 0
-            END), 0) AS PROGRESS,
+                applyWorkAccessScope(scope, request, conditions);
 
-            COALESCE(SUM(CASE
-              WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
-                   = 'NOT STARTED'
-              THEN 1 ELSE 0
-            END), 0) AS [NOT STARTED],
+                const whereClause = conditions.length
+                    ? `WHERE ${conditions.join(" AND ")}`
+                    : "";
 
-            COALESCE(SUM(CASE
-              WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
-                   = 'CANCELLED'
-              THEN 1 ELSE 0
-            END), 0) AS CANCELLED,
+                const result = await request.query(`
+                    SELECT
+                        COALESCE(SUM(CASE
+                            WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
+                                 IN ('COMPLETE', 'COMPLETED')
+                            THEN 1 ELSE 0
+                        END), 0) AS COMPLETE,
 
-            COUNT(*) AS TOTAL
-          FROM [dbo].[${scheme.table}]
-        `);
+                        COALESCE(SUM(CASE
+                            WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
+                                 IN ('PROGRESS', 'IN PROGRESS')
+                            THEN 1 ELSE 0
+                        END), 0) AS PROGRESS,
+
+                        COALESCE(SUM(CASE
+                            WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
+                                 = 'NOT STARTED'
+                            THEN 1 ELSE 0
+                        END), 0) AS [NOT STARTED],
+
+                        COALESCE(SUM(CASE
+                            WHEN UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
+                                 = 'CANCELLED'
+                            THEN 1 ELSE 0
+                        END), 0) AS CANCELLED,
+
+                        COUNT(*) AS TOTAL
+
+                    FROM [dbo].[${scheme.table}]
+                    ${whereClause}
+                `);
 
                 return {
                     id: scheme.id,
                     name: scheme.name,
-                    ...result.recordset[0],
+                    ...result.recordset[0]
                 };
             })
         );
 
         res.json({ success: true, data: users });
+
     } catch (error) {
         console.error("Scheme status error:", error);
 
-        res.status(500).json({
+        res.status(error.statusCode || 500).json({
             success: false,
             message: "Failed to fetch scheme status.",
-            error: error.message,
+            error: error.message
         });
     }
 });
@@ -96,11 +114,14 @@ router.get("/scheme-projects", async (req, res) => {
     try {
         const pool = await getPool();
 
-        // 1. Validate selected scheme
+        // Get logged-in user's role and name
+        const scope = await getWorkAccessScope(pool, req.user.userId);
+
+        // Validate selected scheme
         const schemeId = String(req.query.scheme || "").trim().toLowerCase();
 
         const selectedScheme = schemes.find(
-            (item) => item.id.toLowerCase() === schemeId
+            item => item.id.toLowerCase() === schemeId
         );
 
         if (!selectedScheme) {
@@ -110,22 +131,21 @@ router.get("/scheme-projects", async (req, res) => {
             });
         }
 
-        // 2. Read filters and pagination
+        // Read filters and pagination
         const requestedStatus = String(req.query.status || "")
             .trim()
             .toUpperCase();
 
         const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+
         const pageSize = Math.min(
             100,
             Math.max(1, parseInt(req.query.pageSize, 10) || 10)
         );
 
         const offset = (page - 1) * pageSize;
-
         const search = String(req.query.search || "").trim();
 
-        // 3. Map dashboard status filters to ActualStatus values
         const statusConditions = {
             COMPLETE: `
                 UPPER(LTRIM(RTRIM(ISNULL(ActualStatus, ''))))
@@ -145,73 +165,68 @@ router.get("/scheme-projects", async (req, res) => {
             `
         };
 
-        if (
-            requestedStatus &&
-            !statusConditions[requestedStatus]
-        ) {
+        if (requestedStatus && !statusConditions[requestedStatus]) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid project status."
             });
         }
 
-        // 4. Build filters
-        const conditions = ["workId IS NOT NULL"];
-
-        if (requestedStatus) {
-            conditions.push(statusConditions[requestedStatus]);
-        }
-
-        if (search) {
-            conditions.push(`
-                (
-                    CAST(workId AS NVARCHAR(100)) LIKE @search
-                    OR ISNULL(NameOfWork, '') LIKE @search
-                    OR ISNULL(District, '') LIKE @search
-                )
-            `);
-        }
-
-        const whereClause = conditions.join(" AND ");
-
-        // Table name comes only from the predefined schemes array.
         const tableName = `[dbo].[${selectedScheme.table}]`;
 
-        // 5. Get total matching records
-        const countRequest = pool.request();
+        // Build the common filters
+        const buildRequest = () => {
+            const request = pool.request();
+            const conditions = ["workId IS NOT NULL"];
 
-        if (search) {
-            countRequest.input("search", `%${search}%`);
-        }
+            // Apply role-based access
+            applyWorkAccessScope(scope, request, conditions);
 
-        const countResult = await countRequest.query(`
+            if (requestedStatus) {
+                conditions.push(statusConditions[requestedStatus]);
+            }
+
+            if (search) {
+                conditions.push(`
+                    (
+                        CAST(workId AS NVARCHAR(100)) LIKE @search
+                        OR ISNULL(NameOfWork, '') LIKE @search
+                        OR ISNULL(District, '') LIKE @search
+                    )
+                `);
+
+                request.input("search", `%${search}%`);
+            }
+
+            return { request, whereClause: conditions.join(" AND ") };
+        };
+
+        // Get total matching records
+        const countQuery = buildRequest();
+
+        const countResult = await countQuery.request.query(`
             SELECT COUNT(*) AS totalRecords
             FROM ${tableName}
-            WHERE ${whereClause}
+            WHERE ${countQuery.whereClause}
         `);
 
         const totalRecords = countResult.recordset[0].totalRecords;
 
-        // 6. Get project records
-        const dataRequest = pool.request();
+        // Get paginated project records
+        const dataQuery = buildRequest();
 
-        if (search) {
-            dataRequest.input("search", `%${search}%`);
-        }
+        dataQuery.request.input("offset", offset);
+        dataQuery.request.input("pageSize", pageSize);
 
-        dataRequest.input("offset", offset);
-        dataRequest.input("pageSize", pageSize);
+        const dataResult = await dataQuery.request.query(`
+            SELECT *
+            FROM ${tableName}
+            WHERE ${dataQuery.whereClause}
+            ORDER BY workId
+            OFFSET @offset ROWS
+            FETCH NEXT @pageSize ROWS ONLY;
+        `);
 
-        const dataResult = await dataRequest.query(`
-    SELECT *
-    FROM ${tableName}
-    WHERE ${whereClause}
-    ORDER BY workId
-    OFFSET @offset ROWS
-    FETCH NEXT @pageSize ROWS ONLY;
-`);
-
-        // 7. Return response
         res.json({
             success: true,
             scheme: {
@@ -234,13 +249,12 @@ router.get("/scheme-projects", async (req, res) => {
     } catch (error) {
         console.error("Scheme projects error:", error);
 
-        res.status(500).json({
+        res.status(error.statusCode || 500).json({
             success: false,
             message: "Failed to fetch scheme projects.",
             error: error.message
         });
     }
 });
-
 
 export default router;
